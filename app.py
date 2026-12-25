@@ -2,9 +2,12 @@ from flask import Flask, render_template,request,redirect,url_for,jsonify
 
 from urllib.parse import urlparse
 import secrets
-import sqlite3
+import psycopg
 import random
 from database import get_connection, create_tables
+
+from dotenv import load_dotenv
+load_dotenv()
 
 app=Flask(__name__)
 
@@ -34,7 +37,7 @@ def create_group():
 
         cursor.execute('''
         INSERT INTO groups (name,invite_code,host_token)
-        VALUES (?,?,?)
+        VALUES (%s,%s,%s)
         ''',
         (group_name,invite_code,host_token))
 
@@ -54,7 +57,7 @@ def host_dashboard(host_token):
     cursor=conn.cursor()
 
     cursor.execute(
-        "SELECT * FROM groups WHERE host_token = ?",
+        "SELECT * FROM groups WHERE host_token = %s",
         (host_token,)
     )
 
@@ -66,16 +69,16 @@ def host_dashboard(host_token):
         return "Group not found!",404
 
     cursor.execute(
-        "SELECT COUNT(*) FROM members WHERE group_id=?",
+        "SELECT COUNT(*) AS count FROM members WHERE group_id=%s",
         (group['id'],)
     )
 
-    member_count=cursor.fetchone()[0]
+    member_count=cursor.fetchone()['count']
     cursor.execute(
-            "SELECT COUNT(*) FROM assignments WHERE group_id=?",
+            "SELECT COUNT(*) AS count FROM assignments WHERE group_id=%s",
             (group['id'],)
         )
-    draw_completed=cursor.fetchone()[0]>0
+    draw_completed=cursor.fetchone()['count']>0
     conn.close()
 
     invite_link=url_for("join_group",invite_code=group["invite_code"],_external=True)
@@ -97,7 +100,7 @@ def host_dashboard(host_token):
 
 
 
-
+#join grp
 
 @app.route("/join/<invite_code>", methods=['GET','POST'])
 def join_group(invite_code):
@@ -106,7 +109,7 @@ def join_group(invite_code):
     cursor=conn.cursor()
 
     cursor.execute(
-        "SELECT * FROM groups WHERE invite_code=?",
+        "SELECT * FROM groups WHERE invite_code=%s",
         (invite_code,)
     )
 
@@ -133,14 +136,15 @@ def join_group(invite_code):
             #add particpant
             cursor.execute('''
             INSERT INTO members (group_id,name,member_token)
-            VALUES (?,?,?)'''
+            VALUES (%s,%s,%s)
+            RETURNING id'''
                            , (group['id'],member_name,member_token))
 
-            member_id=cursor.lastrowid
+            member_id=cursor.fetchone()['id']
 
             #save wishlist
             cursor.execute('''
-                INSERT INTO wishlists (member_id,group_id,content) VALUES (?,?,?)''',(member_id,group['id'],wishlist))
+                INSERT INTO wishlists (member_id,group_id,content) VALUES (%s,%s,%s)''',(member_id,group['id'],wishlist))
             conn.commit()
             conn.close()
 
@@ -150,7 +154,7 @@ def join_group(invite_code):
                     member_token=member_token
                 )
             )
-        except sqlite3.IntegrityError:
+        except psycopg.IntegrityError:
             conn.rollback()
             conn.close()
 
@@ -159,6 +163,10 @@ def join_group(invite_code):
                 group=group,
                 error='This name has already joined the group!'
             )
+        return redirect(
+            url_for("participant_waiting",
+                    member_token=member_token)
+        )
     conn.close()
     return render_template('join.html',group=group)
 
@@ -181,7 +189,7 @@ def participant_waiting(member_token):
     SELECT members.name,groups.name AS group_name
     FROM members
     JOIN groups ON members.group_id=groups.id
-    WHERE members.member_token=?'''
+    WHERE members.member_token=%s'''
                    , (member_token,))
 
     member=cursor.fetchone()
@@ -190,10 +198,11 @@ def participant_waiting(member_token):
     if member is None:
         return "Participant not found!",404
 
-    return render_template(
+    return render_template (
         'waiting.html',
         member_name=member['name'],
-        group_name=member['group_name']
+        group_name=member['group_name'],
+        member_token=member_token
     )
 
 
@@ -206,7 +215,7 @@ def group_members(host_token):
     conn=get_connection()
     cursor=conn.cursor()
 
-    cursor.execute("SELECT id FROM groups WHERE host_token=?",
+    cursor.execute("SELECT id FROM groups WHERE host_token=%s",
                    (host_token,))
 
     group=cursor.fetchone()
@@ -217,7 +226,7 @@ def group_members(host_token):
 
     cursor.execute('''
     SELECT name FROM members
-    WHERE group_id=?
+    WHERE group_id=%s
     ORDER BY joined_at,id''',
     (group['id'],))
 
@@ -248,7 +257,7 @@ def enter_invite():
         return redirect(
             url_for("join_group", invite_code=invite_code)
         )
-    return "Invalid invite link!"
+    return "Invalid invite link!",400
 
 
 
@@ -259,7 +268,7 @@ def start_draw(host_token):
 
     #find the grp belonging to the host
     cursor.execute(
-        "SELECT id FROM groups WHERE host_token=?", (host_token,)
+        "SELECT id FROM groups WHERE host_token=%s", (host_token,)
     )
 
     group=cursor.fetchone()
@@ -269,31 +278,29 @@ def start_draw(host_token):
         return 'Unauthorized!',403
     group_id=group['id']
 
-    #lock the database
-    conn.execute("BEGIN IMMEDIATE")
 
     #check whether draw alr exists
     cursor.execute(
-        'SELECT COUNT(*) FROM assignments WHERE group_id=?', (group_id,)
+        'SELECT COUNT(*) AS count FROM assignments WHERE group_id=%s', (group_id,)
     )
-    result=cursor.fetchone()
+    result=cursor.fetchone()['count']
 
     
-    if result[0]>0:
-        conn.rollback()
+    if result>0:
+        
         conn.close()
         return "The draw has already happened!",400
 
     #get all participants
     cursor.execute(
-        'SELECT id FROM members WHERE group_id=?',
+        'SELECT id FROM members WHERE group_id=%s',
         (group_id,)
     )
     members=cursor.fetchall()
     member_ids=[member['id'] for member in members]
 
     if len(member_ids)<2:
-        conn.rollback()
+        
         conn.close()
         return "At least 2 participants are required!",400
 
@@ -316,7 +323,7 @@ def start_draw(host_token):
 
     cursor.executemany('''
     INSERT INTO assignments
-    (group_id, giver_id,receiver_id) VALUES (?,?,?)''', assignments)
+    (group_id, giver_id,receiver_id) VALUES (%s,%s,%s)''', assignments)
 
     conn.commit()
     conn.close()
@@ -345,7 +352,7 @@ def participant_result(member_token):
         ON receiver.id=w.member_id
 
     
-    WHERE giver.member_token=?''',
+    WHERE giver.member_token=%s''',
     (member_token,))
 
     result=cursor.fetchone()

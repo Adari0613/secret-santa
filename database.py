@@ -1,9 +1,13 @@
-import sqlite3
+import os
+import psycopg
+from psycopg.rows import dict_row
+
 
 def get_connection():
-    conn=sqlite3.connect('secret_santa.db')
-    conn.row_factory=sqlite3.Row
-    return conn
+    return psycopg.connect(
+        os.environ['DATABASE_URL'],
+        row_factory=dict_row
+    )
 
 def create_tables():
     conn=get_connection()
@@ -11,7 +15,7 @@ def create_tables():
 
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS groups (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id BIGSERIAL PRIMARY KEY,
         name TEXT NOT NULL, 
         invite_code TEXT UNIQUE NOT NULL,
         host_token TEXT UNIQUE NOT NULL
@@ -20,14 +24,11 @@ def create_tables():
 
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS members (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    group_id INTERGER NOT NULL,
+    id BIGSERIAL PRIMARY KEY,
+    group_id BIGINT NOT NULL REFERENCES groups(id),
     name TEXT NOT NULL,
     member_token TEXT UNIQUE NOT NULL,
-    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY(group_id)
-    REFERENCES groups(id),
+    joined_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     
     UNIQUE(group_id,name)
     )
@@ -36,14 +37,10 @@ def create_tables():
 
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS assignments (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        group_id INTEGER NOT NULL,
-        giver_id INTEGER NOT NULL,
-        receiver_id INTEGER NOT NULL,
-        
-        FOREIGN KEY (group_id) REFERENCES groups(id),
-        FOREIGN KEY (giver_id) REFERENCES members(id),
-        FOREIGN KEY (receiver_id) REFERENCES members(id),
+        id BIGSERIAL PRIMARY KEY,
+        group_id BIGINT NOT NULL REFERENCES groups(id),
+        giver_id BIGINT NOT NULL REFERENCES members(id),
+        receiver_id BIGINT NOT NULL REFERENCES members(id),
         
         UNIQUE(group_id,giver_id),
         UNIQUE(group_id,receiver_id),
@@ -54,12 +51,10 @@ def create_tables():
 
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS wishlists (
-        member_id INTEGER PRIMARY KEY,
-        group_id INTEGER NOT NULL,
-        content TEXT NOT NULL DEFAULT '',
-        
-        FOREIGN KEY (member_id) REFERENCES members(id),
-        FOREIGN KEY (group_id) REFERENCES groups(id))''',
+        member_id BIGINT PRIMARY KEY REFERENCES members(id),
+        group_id BIGINT NOT NULL REFERENCES groups(id),
+        content TEXT NOT NULL DEFAULT '')
+       '''
         )
 
     conn.commit()
