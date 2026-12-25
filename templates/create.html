@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Create Group</title>
+    <link rel="stylesheet"
+    href='{{ url_for("static", filename="css/style.css")}}'>
+</head>
+
+<body>
+    <main>
+        <section class='hero'>
+            <p class='eyebrow'>THE ORGANISER</p>
+            <h1>Create your group.</h1>
+
+            <form action="/create" method="POST">
+                <input
+                type="text"
+                name="group_name"
+                placeholder="Enter group name"
+                required
+                >
+                <br>
+                <button type="submit" class="btnhost" style="padding:10px;border-radius:10px;margin:10px;background-color:#bd493e;">
+                     Create Group 🎁
+                </button>
+            </form>
+        </section>
+    </main>
+</body>
+</html>

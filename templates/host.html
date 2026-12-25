@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Host Dashboard</title>
+        <link rel="stylesheet"
+        href="{{url_for('static',filename='css/style.css')}}">
+    </head>
+
+    <body>
+        <main>
+
+            <section class="hero">
+                <p class="eyebrow">HOST DASHBOARD</p>
+
+                <h1>{{ group["name"] }}</h1>
+                <p class="description">
+                    Your Secret Santa group has been created!
+                Invite your friends to join.
+                </p>
+
+                <div class="join-section">
+                    <h2> Share this invitation link</h2>
+
+                    <input type="text"
+                    value="{{invite_link}}"
+                    id="inviteLink"
+                    readonly>
+                    <br>
+                    <button onclick="copyLink()" class="btnhost" style="padding:10px;border-radius:10px;margin:10px;background-color:#bd493e;">Copy invitation link</button>
+
+                    <p id="copyMessage"></p>
+                </div>
+                <div class="join-section">
+                    <h2>Who's joining?</h2>
+                    <h1 id="memberCount">0</h1>
+                    <p>Participants have joined</p>
+
+                    <div id="memberList"></div>
+                    <p id="loadingMessage">Waiting for your friends</p>
+                </div>
+
+                {% if draw_completed %}
+                    <h2>🎉 The draw is complete!</h2>
+                    <p>Everyone can now check their private assignment.</p>
+                {% else %}
+                    <form action="{{ url_for('start_draw',host_token=host_token)}}"
+                    method="POST"
+                    onsubmit="return confirm('READY TO START THE SECRET SANTA DRAW?')">
+                        <button type='submit' class='btnhost' 
+                        {% if member_count < 2 %}disabled{% endif %}>START THE DRAW 🎅</button>
+            </form>
+
+            {% if member_count<2 %}
+                <p> At least 2 participants are needed</p>
+            {% endif %}
+        {% endif %}
+            </section>
+        </main>
+
+        <script>
+            const membersApi={{members_api | tojson}};
+
+            async function updateMembers(){
+                try{
+                    const response=await fetch(membersApi);
+                    const data=await response.json();
+
+                    document.getElementById('memberCount').innerText=data.count;
+
+                    const memberList=document.getElementById('memberList');
+
+                    memberList.innerHTML="";
+
+                    data.members.forEach(function(name){
+                        const person=document.createElement('p');
+                        person.innerText="🎅 " + name;
+                        memberList.appendChild(person);
+                    });
+
+                    document.getElementById("loadingMessage").innerText=data.count===0
+                    ?"Waiting for your friends..."
+                    :"Those ngas are finally arriving!"
+                }
+
+                catch(error){
+                    console.log("could not update participants:",error)
+                }
+            }
+            function copyLink(){
+                const link = document.getElementById("inviteLink");
+
+                navigator.clipboard.writeText(link.value);
+
+                document.getElementById("message").innerText="Link copied. Send it to your friends!";
+            }
+
+            updateMembers();
+
+            setInterval(updateMembers,3000);
+        </script>
+    </body>
+</html>

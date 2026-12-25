@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Secret Santa Reveal</title>
+        <link rel="stylesheet"
+        href="{{url_for('static',filename='css/style.css')}}">
+
+    </head>
+
+    <body>
+        <main>
+            <section class="hero">
+                <p class="eyebrow">SUCCESSFULLY JOINED</p>
+
+                <h1>You're in, {{member_name}}! 🎄
+                </h1>
+                <div id="waiting">
+                    <div class="join-section">
+                        <h2>🎁 Waiting for the draw...</h2>
+                        <p>
+                        The organiser hasn't started the draw yet.
+                        Keep this page open!
+                    </p>
+                    </div>
+                </div>
+
+                <div id="reveal" style="display: none;">
+                    <div class="join-section">
+                         <p class="eyebrow">YOUR SECRET SANTA ASSIGNMENT</p>
+
+                    <h1 id="recipient"></h1>
+
+                    <div class='wishlist-reveal'>
+                        <p class='eyebrow'>So you don't buy me what I don't want :> </p>
+                        <h2>My wishlist</h2>
+                        <h2 id='recipientWishlist' style="color:#d9ad62">
+                            Waiting for the reveal...
+                        </h2>
+                    </div>
+                    <br><br>
+                    <p>
+                        You're buying a gift for this person.
+                        Keep it SECRET!
+                    </p>
+                    <h2>🎁🎅🎄</h2>
+                    </div>
+                </div>
+                    
+            </section>
+
+        </main>
+
+        <script>
+            const memberToken={{request.view_args.member_token | tojson}};
+
+            async function checkDraw() {
+                try{
+                    const response=await fetch(
+                        `/api/participant/${encodeURIComponent(memberToken)}`
+                    );
+
+                    const data=await response.json();
+
+                    if (data.drawn){
+                    document.getElementById('waiting').style.display='none';
+                document.getElementById('reveal').style.display='block';
+            
+            document.getElementById('recipient').innerText
+        =data.recipient;
+            document.getElementById('recipientWishlist').innerText=data.wishlist || "No preferences added. Go crazy.";}
+
+        
+                }
+
+                catch(error){
+                    console.log("waiting for draw status...")
+                }
+            }
+            checkDraw();
+
+            setInterval(checkDraw,3000)
+        </script>
+    </body>
+</html>

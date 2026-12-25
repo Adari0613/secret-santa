@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secret Santa</title>
+    <link rel="stylesheet"  href="{{url_for('static',filename='css/style.css')}}">
+</head>
+
+<body>
+    <nav>
+        <div class="logo">Secret <span style="color:#bd493e;font-size: 25px;">San</span><s>vi</s><span style="color: #bd493e;font-size: 25px;">ta</span></div>
+        <span>Budget under 200ish rs (except for Saahithi, she needs more)</span>
+    </nav>
+
+    <main>
+        <section class="hero">
+            <p class="eyebrow">Season to forcefully gift each other gifts</p>
+            <h1>Virtual Christmas Tree.<br>
+            Hopefully there will be actual gifts under it.</h1>
+
+            <p class='description'>
+                Gather <s>your favourite</s> those nga asf people, draw names,
+                and make someone's Christmas unforgettable ( in a good way plz guys ).
+            </p>
+
+            <div class='actions'>
+                <a href="/create" class="btn host">
+                    Host a Secret San<s>vi</s>ta
+                </a>
+                <br>
+                <a href="#join" class='btn join'>
+                    Join a group
+                </a>
+            </div>
+        </section>
+
+        <section class="join-section" id="join">
+            <h2>Already invited?</h2>
+            <p>Open the invite link shared by your host to join.</p>
+
+        <form action="/enter-invite" method="POST">
+            <input type="text" name="invite_link" placeholder="Paste your invitation link" required>
+
+            <button type="submit" class="btn join">
+                Join the group!
+            </button>
+        </form>
+        </section>
+    </main>
+
+    <footer>
+        Made with 🎄 and a little bit of secrecy. 
+        <i>(not rlly just made with hatred cuz yall wont participate unless i make something)</i>
+    </footer>
+</body>
+</html>

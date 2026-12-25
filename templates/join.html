@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Join Secret Santa</title>
+        <link rel="stylesheet"
+        href="{{url_for('static',filename='css/style.css')}}">
+    </head>
+
+    <body>
+        <main>
+            <section class="hero">
+                <p class="eyebrow">You've been (forcefully) INVITED🎄</p>
+
+                <h1>Join {{ group['name'] }}</h1>
+
+                <p class="description">
+                    Enter your name to join the Secret Santa group.
+                </p>
+
+                {% if error %}
+                    <p style="color:#ff8b80;">{{error}}</p>
+                {% endif %}
+
+                <form method="POST">
+                    <input
+                        type="text"
+                        name="member_name"
+                        placeholder="Your name"
+                        maxlength="40"
+                        required>
+                
+
+                <br><br>
+                <textarea 
+                    name="wishlist"
+                    placeholder="What would you like for Christmas? 🎁 (plz keep it budget friendsly for broke ngas like krish)"
+
+                    maxlength="1500"
+                    rows="7"></textarea>
+
+                <br>
+                <button type="submit" class="btnhost" style="padding:10px;border-radius:10px;margin:10px;background-color:#bd493e;">
+                    Join the group (gun to your head)
+                </button>
+                </form>
+            </section>
+        </main>
+    </body>
+</html>
